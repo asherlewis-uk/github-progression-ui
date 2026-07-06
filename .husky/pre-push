@@ -38,35 +38,13 @@ log(BLUE, '\n🚀 Pre-push safety checks...\n');
 let blockers = 0;
 
 try {
-  // 1. Don't allow pushing to main directly — EXCEPT the very first publish
-  //    of an empty remote, where `main` must exist before any PR is possible.
+  // 1. Workflow: the AI agent commits locally and runs a local PR review
+  //    (`node scripts/local-pr.js`). When it reports CLEAN, the human pushes
+  //    the reviewed commits straight to main. main is the sanctioned target —
+  //    this hook no longer blocks by branch name. The gate is cleanliness
+  //    (step 4), enforced automatically on every push so main stays safe.
   const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
-
-  if (branch === 'main') {
-    let remoteHasMain = false;
-    try {
-      const remoteMain = execSync('git ls-remote --heads origin main', {
-        encoding: 'utf-8',
-        stdio: 'pipe',
-      }).trim();
-      remoteHasMain = remoteMain.length > 0;
-    } catch (e) {
-      // If the remote is unreachable, fail safe and treat main as protected.
-      remoteHasMain = true;
-    }
-
-    if (remoteHasMain) {
-      error('Cannot push to main branch directly');
-      error('Use: git checkout -b your-feature && git push origin your-feature');
-      error('Then open a PR for review');
-      blockers++;
-    } else {
-      warn('Initial publish: establishing main on an empty remote (allowed once)');
-      success('Branch: main (bootstrap)');
-    }
-  } else {
-    success(`Branch: ${branch}`);
-  }
+  success(`Branch: ${branch}`);
 
   // 2. Verify remote exists
   try {
@@ -92,12 +70,17 @@ try {
     success('New branch (will be created on remote)');
   }
 
-  // 4. Verify build is passing
+  // 4. Cleanliness gate — the local PR must pass before anything reaches main.
+  //    Runs `npm run verify` (typecheck + lint + build) in app/, where the
+  //    package.json lives. BLOCKS the push if it fails, keeping main safe.
   try {
-    execSync('npm run build', { encoding: 'utf-8', stdio: 'pipe' });
-    success('Build passes');
+    info('Verifying (typecheck + lint + build) in app/ ...');
+    execSync('npm run verify', { encoding: 'utf-8', stdio: 'pipe', cwd: 'app' });
+    success('Local PR clean: typecheck, lint and build pass');
   } catch (e) {
-    warn('Build failed — push anyway? (CI will catch this)');
+    error('Local PR NOT clean — typecheck, lint or build failed');
+    error('Run `node scripts/local-pr.js` to see details, fix, then push');
+    blockers++;
   }
 
   // 5. Check for uncommitted changes
