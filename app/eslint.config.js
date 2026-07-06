@@ -19,5 +19,24 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Fast Refresh is a dev-experience concern, not correctness. shadcn/ui
+      // files and the tRPC provider legitimately co-export variants/clients
+      // alongside components, so surface this as a warning, not a hard error.
+      'react-refresh/only-export-components': [
+        'warn',
+        { allowConstantExport: true },
+      ],
+    },
+  },
+  {
+    // shadcn/ui is vendored, generated code maintained upstream. Its idiomatic
+    // patterns (external-store sync in carousel, one-time skeleton width in
+    // sidebar) trip React advisory rules we keep strict for our own code.
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/purity': 'off',
+    },
   },
 ])
