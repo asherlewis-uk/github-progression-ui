@@ -18,7 +18,7 @@ const typeColors: Record<string, string> = {
   progress: "text-blue-400",
   whats_next: "text-amber-400",
   whats_done: "text-emerald-400",
-  full_overview: "text-purple-400",
+  full_overview: "text-cyan-300",
 };
 
 export function ReportHistory({ onSelect }: ReportHistoryProps) {
@@ -26,31 +26,44 @@ export function ReportHistory({ onSelect }: ReportHistoryProps) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-6">
-        <Loader2 className="w-4 h-4 animate-spin text-zinc-600" />
+      <div className="panel flex items-center justify-center gap-3 py-8">
+        <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
+        <p className="text-sm text-zinc-500">Loading report history</p>
       </div>
     );
   }
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-lg p-6 text-center">
-        <FileText className="w-5 h-5 text-zinc-700 mx-auto mb-2" />
-        <p className="text-sm text-zinc-500">No reports generated yet.</p>
-        <p className="text-xs text-zinc-600 mt-1">Use the Generate button to create your first report.</p>
+      <div className="panel p-8 text-center">
+        <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03]">
+          <FileText className="h-4 w-4 text-zinc-500" />
+        </div>
+        <p className="text-sm font-medium text-zinc-200">
+          No reports generated yet
+        </p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Use the Generate button to create your first project narrative.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="bg-zinc-900/60 border border-zinc-800 rounded-lg overflow-hidden">
-      <div className="px-4 py-3 border-b border-zinc-800 flex items-center gap-2">
-        <Clock className="w-3.5 h-3.5 text-zinc-500" />
-        <h3 className="text-sm font-medium text-zinc-300">Recent Reports</h3>
+    <div className="panel overflow-hidden">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Clock className="h-3.5 w-3.5 text-zinc-500" />
+          <h3 className="text-sm font-medium text-zinc-100">Recent Reports</h3>
+        </div>
+        <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-zinc-500">
+          {data.length} saved
+        </span>
       </div>
-      <div className="divide-y divide-zinc-800/60">
-        {data.map((report) => (
+      <div className="divide-y divide-white/10">
+        {data.map(report => (
           <button
+            type="button"
             key={report.id}
             onClick={() =>
               onSelect({
@@ -59,16 +72,26 @@ export function ReportHistory({ onSelect }: ReportHistoryProps) {
                 type: report.type as GeneratedReport["type"],
               })
             }
-            className="w-full flex items-center justify-between px-4 py-3 hover:bg-zinc-800/40 transition-colors text-left"
+            className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-white/[0.04]"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <FileText className={`w-3.5 h-3.5 shrink-0 ${typeColors[report.type] || "text-zinc-500"}`} />
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03]">
+                <FileText
+                  className={`h-3.5 w-3.5 ${typeColors[report.type] || "text-zinc-500"}`}
+                />
+              </div>
               <div className="min-w-0">
-                <p className="text-sm text-zinc-300 truncate">{report.title}</p>
-                <p className="text-xs text-zinc-600 mt-0.5">{formatDistanceToNow(report.createdAt, { addSuffix: true })}</p>
+                <p className="truncate text-sm font-medium text-zinc-200">
+                  {report.title}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-600">
+                  {formatDistanceToNow(report.createdAt, { addSuffix: true })}
+                </p>
               </div>
             </div>
-            <span className={`text-[10px] shrink-0 ${typeColors[report.type] || "text-zinc-500"}`}>
+            <span
+              className={`shrink-0 text-xs ${typeColors[report.type] || "text-zinc-500"}`}
+            >
               {typeLabels[report.type] || report.type}
             </span>
           </button>
