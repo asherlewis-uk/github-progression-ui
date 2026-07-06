@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+
+/**
+ * Pre-push hook
+ * Final safety check before pushing commits to remote
+ */
+
+const { execSync } = require('child_process');
+
+const RESET = '\x1b[0m';
+const RED = '\x1b[31m';
+const GREEN = '\x1b[32m';
+const YELLOW = '\x1b[33m';
+const BLUE = '\x1b[34m';
+
+function log(color, message) {
+  console.log(`${color}${message}${RESET}`);
+}
+
+function error(message) {
+  log(RED, `✗ ${message}`);
+}
+
+function warn(message) {
+  log(YELLOW, `⚠ ${message}`);
+}
+
+function success(message) {
+  log(GREEN, `✓ ${message}`);
+}
+
+function info(message) {
+  log(BLUE, `ℹ ${message}`);
+}
+
+log(BLUE, '\n🚀 Pre-push safety checks...\n');
+
+let blockers = 0;
+
+try {
+  // 1. Don't allow pushing to main (unless forced with --force-with-lease)
+  const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
+  
+  if (branch === 'main') {
+    error('Cannot push to main branch directly');
+    error('Use: git checkout -b your-feature && git push origin your-feature');
+    error('Then open a PR for review');
+    blockers++;
+  } else {
+    success(`Branch: ${branch}`);
+  }
+
+  // 2. Verify remote exists
+  try {
+    execSync('git remote get-url origin', { encoding: 'utf-8', stdio: 'pipe' });
+    success('Remote configured');
+  } catch (e) {
+    error('No remote origin configured');
+    blockers++;
+  }
+
+  // 3. Check for unpushed local commits
+  try {
+    const unpushed = execSync(`git rev-list origin/${branch}..HEAD 2>/dev/null | wc -l`, {
+      encoding: 'utf-8',
+      shell: true,
+    }).trim();
+    
+    if (parseInt(unpushed) > 0) {
+      success(`${unpushed} local commits ready to push`);
+    }
+  } catch (e) {
+    // Branch doesn't exist on remote yet (first push) — this is OK
+    success('New branch (will be created on remote)');
+  }
+
+  // 4. Verify build is passing
+  try {
+    execSync('npm run build', { encoding: 'utf-8', stdio: 'pipe' });
+    success('Build passes');
+  } catch (e) {
+    warn('Build failed — push anyway? (CI will catch this)');
+  }
+
+  // 5. Check for uncommitted changes
+  try {
+    const status = execSync('git status --short', { encoding: 'utf-8' }).trim();
+    if (status) {
+      warn('Uncommitted changes detected:');
+      console.log(status);
+      warn('Stage changes with: git add . && git commit');
+    } else {
+      success('All changes committed');
+    }
+  } catch (e) {
+    // Ignore
+  }
+
+  // 6. Verify commit messages on this branch
+  try {
+    const commits = execSync(`git rev-list origin/main..HEAD --oneline 2>/dev/null`, {
+      encoding: 'utf-8',
+      shell: true,
+    }).trim().split('\n').filter(Boolean);
+
+    if (commits.length > 0) {
+      info(`Commits to push (${commits.length}):`);
+      for (const commit of commits.slice(0, 5)) {
+        console.log(`  ${commit}`);
+      }
+      if (commits.length > 5) {
+        console.log(`  ... and ${commits.length - 5} more`);
+      }
+    }
+  } catch (e) {
+    // New branch — no comparison with main yet
+  }
+
+} catch (e) {
+  error(`Pre-push check failed: ${e.message}`);
+  blockers++;
+}
+
+log(BLUE, '\n📋 Pre-push summary:');
+log(RESET, `  Blockers: ${RED}${blockers}${RESET}`);
+
+if (blockers > 0) {
+  log(RED, '\n❌ Push BLOCKED by pre-push checks');
+  log(RESET, 'Fix issues above and try again\n');
+  process.exit(1);
+}
+
+success('\nPre-push checks passed ✓\n');
+process.exit(0);

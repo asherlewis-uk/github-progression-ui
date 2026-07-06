@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+
+/**
+ * Prepare-commit-msg hook
+ * Validates commit message format and offers suggestions
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const COMMIT_MSG_FILE = process.argv[2];
+const COMMIT_SOURCE = process.argv[3];
+
+// Skip for merge commits, squash, etc.
+if (COMMIT_SOURCE && ['merge', 'squash', 'commit'].includes(COMMIT_SOURCE)) {
+  process.exit(0);
+}
+
+try {
+  let message = fs.readFileSync(COMMIT_MSG_FILE, 'utf-8');
+  
+  // Only check if not a merge commit
+  if (message.includes('Merge branch')) {
+    process.exit(0);
+  }
+
+  const firstLine = message.split('\n')[0];
+  
+  // Check if it already starts with a valid type
+  const validTypes = ['feat', 'fix', 'refactor', 'perf', 'test', 'docs', 'chore', 'ci', 'style', 'revert'];
+  const hasValidType = validTypes.some(type => firstLine.startsWith(`${type}(`));
+  
+  if (!hasValidType && firstLine.length > 0) {
+    // Suggest format if missing
+    const suggestion = `\n# 💡 Tip: Use Conventional Commits format\n# Types: ${validTypes.join(', ')}\n# Example: feat(backend): add GitHub OAuth\n`;
+    
+    if (!message.includes('Tip: Use Conventional Commits')) {
+      fs.appendFileSync(COMMIT_MSG_FILE, suggestion);
+    }
+  }
+
+  process.exit(0);
+} catch (e) {
+  process.exit(0);
+}

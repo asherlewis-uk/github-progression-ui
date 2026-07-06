@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+
+/**
+ * Pre-commit hook for AI-managed code
+ * Enforces guardrails before commits are recorded
+ * Run by Husky automatically (cannot be bypassed without --no-verify)
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+
+const RESET = '\x1b[0m';
+const RED = '\x1b[31m';
+const GREEN = '\x1b[32m';
+const YELLOW = '\x1b[33m';
+const BLUE = '\x1b[34m';
+
+let errorCount = 0;
+let warningCount = 0;
+
+function log(color, message) {
+  console.log(`${color}${message}${RESET}`);
+}
+
+function error(message) {
+  errorCount++;
+  log(RED, `✗ ${message}`);
+}
+
+function warn(message) {
+  warningCount++;
+  log(YELLOW, `⚠ ${message}`);
+}
+
+function success(message) {
+  log(GREEN, `✓ ${message}`);
+}
+
+function info(message) {
+  log(BLUE, `ℹ ${message}`);
+}
+
+log(BLUE, '\n🔒 Running pre-commit guardrails...\n');
+
+// 1. Check for staged files
+try {
+  const staged = execSync('git diff --cached --name-only', { encoding: 'utf-8' }).trim();
+  if (!staged) {
+    error('No staged files to commit');
+    process.exit(1);
+  }
+  info(`Found ${staged.split('\n').length} staged file(s)`);
+} catch (e) {
+  error('Failed to check staged files');
+  process.exit(1);
+}
+
+// 2. Check for forbidden files
+const forbiddenPatterns = [
+  '.DS_Store',
+  '.env',
+  '*.log',
+  'node_modules',
+  'dist/',
+  'build/',
+  '.vscode/workspace.json',
+  '.idea/',
+  '.cursor/rules/',
+  '.continue/rules/',
+];
+
+try {
+  // Only inspect added/modified files — staged deletions of a forbidden file
+  // (e.g. untracking .DS_Store) must be allowed, not blocked.
+  const staged = execSync('git diff --cached --name-only --diff-filter=d', { encoding: 'utf-8' }).split('\n').filter(Boolean);
+  
+  for (const file of staged) {
+    for (const pattern of forbiddenPatterns) {
+      if (file.includes(pattern)) {
+        error(`Forbidden file pattern: ${file} (matches: ${pattern})`);
+      }
+    }
+  }
+} catch (e) {
+  // Continue, this is just a warning system
+}
+
+// 3. Check for secrets/credentials
+//    Real code containing a secret is BLOCKED. Documentation (.md/.mdx/.txt)
+//    legitimately shows "don't hardcode secrets" anti-pattern examples, so
+//    matches there are downgraded to a warning instead of blocking the commit.
+//    Only newly ADDED lines are scanned to avoid false positives from context.
+try {
+  const secretPatterns = [
+    /password\s*[:=]\s*['"`]/i,
+    /api[_-]?key\s*[:=]\s*['"`]/i,
+    /secret\s*[:=]\s*['"`]/i,
+    /token\s*[:=]\s*['"`]/i,
+    /auth\s*[:=]\s*['"`]/i,
+    /(mongodb|postgres|mysql):\/\/.*:.*@/i,
+  ];
+  const isDocFile = f => /\.(md|mdx|markdown|txt)$/i.test(f);
+  const staged = execSync('git diff --cached --name-only --diff-filter=d', { encoding: 'utf-8' })
+    .split('\n')
+    .filter(Boolean);
+
+  for (const file of staged) {
+    let added;
+    try {
+      added = execSync(`git diff --cached -U0 -- "${file}"`, { encoding: 'utf-8' })
+        .split('\n')
+        .filter(line => line.startsWith('+') && !line.startsWith('+++'))
+        .join('\n');
+    } catch (e) {
+      continue;
+    }
+    if (!added) continue;
+
+    for (const pattern of secretPatterns) {
+      if (pattern.test(added)) {
+        if (isDocFile(file)) {
+          warn(`Secret-like example in docs (not blocking): ${file}`);
+        } else {
+          error(`Potential secret detected in ${file}: ${pattern}`);
+        }
+      }
+    }
+  }
+} catch (e) {
+  // Silently skip if diff fails
+}
+
+// 4. Check commit message format
+try {
+  const commitMsg = fs.readFileSync('.git/COMMIT_EDITMSG', 'utf-8').trim();
+  
+  // Check for Conventional Commits format
+  const validTypes = ['feat', 'fix', 'refactor', 'perf', 'test', 'docs', 'chore', 'ci', 'style', 'revert'];
+  const hasValidType = validTypes.some(type => commitMsg.startsWith(`${type}:`));
+  
+  if (!hasValidType && commitMsg.length > 0 && !commitMsg.startsWith('Merge')) {
+    warn(`Commit message should follow Conventional Commits (type: ${validTypes.join('|')})`);
+    warn(`Current: ${commitMsg.substring(0, 60)}...`);
+  }
+
+  // Check for "WIP", "temp", etc.
+  if (/^(WIP|TEMP|TODO|FIXME|xxx|DEBUG)/i.test(commitMsg)) {
+    error(`Invalid commit message prefix: ${commitMsg.substring(0, 40)}`);
+  }
+
+  // Check subject line length (Conventional Commits: type(scope): subject)
+  const firstLine = commitMsg.split('\n')[0];
+  if (firstLine.length > 100) {
+    warn(`Commit subject too long (${firstLine.length} > 100): "${firstLine.substring(0, 60)}..."`);
+  }
+
+  if (firstLine.length > 50 && firstLine.length < 100) {
+    warn(`Commit subject line should ideally be ≤50 chars (${firstLine.length})`);
+  }
+} catch (e) {
+  // Might not have commit message yet (just checking staged)
+}
+
+// 5. Check for console.log in staged JavaScript
+try {
+  const staged = execSync('git diff --cached --name-only', { encoding: 'utf-8' }).split('\n').filter(Boolean);
+  const jsFiles = staged.filter(f => /\.(ts|tsx|js|jsx)$/.test(f) && !f.includes('test') && !f.includes('spec'));
+  
+  for (const file of jsFiles) {
+    try {
+      const content = execSync(`git show :${file}`, { encoding: 'utf-8' });
+      if (/console\.(log|debug|info|warn|error)\s*\(/m.test(content)) {
+        if (!file.includes('test') && !file.includes('spec')) {
+          warn(`Possible console.log in production code: ${file}`);
+        }
+      }
+    } catch (e) {
+      // File might not exist yet
+    }
+  }
+} catch (e) {
+  // Continue
+}
+
+// 6. Check for .only and .skip in tests
+try {
+  const staged = execSync('git diff --cached --name-only', { encoding: 'utf-8' }).split('\n').filter(Boolean);
+  const testFiles = staged.filter(f => f.includes('test') || f.includes('spec'));
+  
+  for (const file of testFiles) {
+    try {
+      const content = execSync(`git show :${file}`, { encoding: 'utf-8' });
+      if (/\.only\s*\(|\.skip\s*\(/m.test(content)) {
+        error(`Test file has .only() or .skip(): ${file}`);
+      }
+    } catch (e) {
+      // File might not exist yet
+    }
+  }
+} catch (e) {
+  // Continue
+}
+
+// 7. Check for dead code markers without resolution
+try {
+  const staged = execSync('git diff --cached --name-only', { encoding: 'utf-8' }).split('\n').filter(Boolean);
+  const codeFiles = staged.filter(f => /\.(ts|tsx|js|jsx)$/.test(f));
+  
+  for (const file of codeFiles) {
+    try {
+      const content = execSync(`git show :${file}`, { encoding: 'utf-8' });
+      const lines = content.split('\n');
+      
+      lines.forEach((line, idx) => {
+        if (/TODO|FIXME|XXX|HACK/.test(line) && !line.includes('://')) {
+          // These are OK on feature branches but warn on main
+          const isMain = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim() === 'main';
+          if (isMain) {
+            warn(`TODO/FIXME marker in main branch: ${file}:${idx + 1}`);
+          }
+        }
+      });
+    } catch (e) {
+      // Continue
+    }
+  }
+} catch (e) {
+  // Continue
+}
+
+// Summary
+log(BLUE, '\n📋 Pre-commit check summary:');
+log(RESET, `  Errors: ${RED}${errorCount}${RESET}`);
+log(RESET, `  Warnings: ${YELLOW}${warningCount}${RESET}`);
+
+if (errorCount > 0) {
+  log(RED, '\n❌ Commit BLOCKED by pre-commit guardrails');
+  log(RESET, 'Fix errors above and try again. To bypass: git commit --no-verify');
+  log(RESET, '(Note: --no-verify is logged and leaves an audit trail)\n');
+  process.exit(1);
+}
+
+if (warningCount > 0) {
+  log(YELLOW, '\n⚠️  Commit allowed but with warnings. Review above.\n');
+}
+
+success('\nPre-commit guardrails passed ✓\n');
+process.exit(0);

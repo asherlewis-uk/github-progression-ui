@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+
+/**
+ * Commit-msg hook
+ * Final validation of commit message format before recording
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const COMMIT_MSG_FILE = process.argv[2];
+
+try {
+  let message = fs.readFileSync(COMMIT_MSG_FILE, 'utf-8')
+    .split('\n')
+    .filter(line => !line.startsWith('#'))
+    .join('\n')
+    .trim();
+
+  if (!message || message.length === 0) {
+    console.error('❌ Commit message is empty');
+    process.exit(1);
+  }
+
+  // Allow merge commits
+  if (message.startsWith('Merge')) {
+    process.exit(0);
+  }
+
+  const firstLine = message.split('\n')[0];
+
+  // Conventional Commits format: type(scope): subject
+  const conventionalCommitRegex = /^(feat|fix|refactor|perf|test|docs|chore|ci|style|revert)(\(.+\))?!?:\s.{1,}/;
+
+  if (!conventionalCommitRegex.test(firstLine)) {
+    console.error('\n❌ Invalid commit message format\n');
+    console.error('Expected: type(scope): subject');
+    console.error('Example:  feat(backend): add GitHub OAuth\n');
+    console.error('Valid types: feat, fix, refactor, perf, test, docs, chore, ci, style, revert\n');
+    console.error(`Received: ${firstLine}\n`);
+    process.exit(1);
+  }
+
+  // Check subject line length
+  const subject = firstLine.split(': ')[1] || '';
+  if (subject.length > 72) {
+    console.warn(`⚠️  Subject line is ${subject.length} chars (should be ≤72): ${firstLine.substring(0, 50)}...`);
+  }
+
+  process.exit(0);
+} catch (e) {
+  console.error('Error validating commit message:', e.message);
+  process.exit(1);
+}
