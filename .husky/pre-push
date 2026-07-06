@@ -38,14 +38,32 @@ log(BLUE, '\n🚀 Pre-push safety checks...\n');
 let blockers = 0;
 
 try {
-  // 1. Don't allow pushing to main (unless forced with --force-with-lease)
+  // 1. Don't allow pushing to main directly — EXCEPT the very first publish
+  //    of an empty remote, where `main` must exist before any PR is possible.
   const branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
-  
+
   if (branch === 'main') {
-    error('Cannot push to main branch directly');
-    error('Use: git checkout -b your-feature && git push origin your-feature');
-    error('Then open a PR for review');
-    blockers++;
+    let remoteHasMain = false;
+    try {
+      const remoteMain = execSync('git ls-remote --heads origin main', {
+        encoding: 'utf-8',
+        stdio: 'pipe',
+      }).trim();
+      remoteHasMain = remoteMain.length > 0;
+    } catch (e) {
+      // If the remote is unreachable, fail safe and treat main as protected.
+      remoteHasMain = true;
+    }
+
+    if (remoteHasMain) {
+      error('Cannot push to main branch directly');
+      error('Use: git checkout -b your-feature && git push origin your-feature');
+      error('Then open a PR for review');
+      blockers++;
+    } else {
+      warn('Initial publish: establishing main on an empty remote (allowed once)');
+      success('Branch: main (bootstrap)');
+    }
   } else {
     success(`Branch: ${branch}`);
   }
