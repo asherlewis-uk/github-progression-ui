@@ -1,12 +1,15 @@
 import { HttpClient } from "./http";
 
-const githubClient = new HttpClient("https://api.github.com", {
-  headers: {
-    Accept: "application/vnd.github.v3+json",
-    Authorization: `Bearer ${process.env.GITHUB_TOKEN || ""}`,
-    "User-Agent": "dev-mission-control",
-  },
-});
+// Create client getter that reads env var at runtime, not build time
+function getGithubClient() {
+  return new HttpClient("https://api.github.com", {
+    headers: {
+      Accept: "application/vnd.github.v3+json",
+      Authorization: `Bearer ${process.env.GITHUB_TOKEN || ""}`,
+      "User-Agent": "dev-mission-control",
+    },
+  });
+}
 
 export interface GitHubRepo {
   id: number;
@@ -59,7 +62,7 @@ export interface GitHubIssue {
 }
 
 export async function listRepos(username: string): Promise<GitHubRepo[]> {
-  return githubClient.get<GitHubRepo[]>(`/users/${username}/repos`, {
+  return getGithubClient().get<GitHubRepo[]>(`/users/${username}/repos`, {
     sort: "updated",
     direction: "desc",
     per_page: 100,
@@ -74,7 +77,10 @@ export async function getCommits(
 ): Promise<GitHubCommit[]> {
   const params: Record<string, string | number> = { per_page: perPage };
   if (since) params.since = since;
-  return githubClient.get<GitHubCommit[]>(`/repos/${owner}/${repo}/commits`, params);
+  return getGithubClient().get<GitHubCommit[]>(
+    `/repos/${owner}/${repo}/commits`,
+    params
+  );
 }
 
 export async function getIssues(
@@ -83,7 +89,7 @@ export async function getIssues(
   state: "open" | "closed" | "all" = "all",
   perPage: number = 100
 ): Promise<GitHubIssue[]> {
-  return githubClient.get<GitHubIssue[]>(`/repos/${owner}/${repo}/issues`, {
+  return getGithubClient().get<GitHubIssue[]>(`/repos/${owner}/${repo}/issues`, {
     state,
     per_page: perPage,
     sort: "updated",
@@ -91,6 +97,9 @@ export async function getIssues(
   });
 }
 
-export async function getCommitActivity(owner: string, repo: string): Promise<Array<{ week: number; total: number; days: number[] }>> {
-  return githubClient.get(`/repos/${owner}/${repo}/stats/commit_activity`);
+export async function getCommitActivity(
+  owner: string,
+  repo: string
+): Promise<Array<{ week: number; total: number; days: number[] }>> {
+  return getGithubClient().get(`/repos/${owner}/${repo}/stats/commit_activity`);
 }
