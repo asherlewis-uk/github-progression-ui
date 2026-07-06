@@ -17,7 +17,9 @@ import {
   Github,
   History,
   Sparkles,
+  GitCommit,
 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 
 export type ReportType =
   "progress" | "whats_next" | "whats_done" | "full_overview";
@@ -277,6 +279,10 @@ export default function Dashboard() {
           totalOpenIssues={stats.totalOpenIssues}
           totalCommits30d={stats.totalCommits30d}
           activeProjects={stats.activeProjects}
+          onStatClick={(stat) => {
+            console.log(`Stat clicked: ${stat}`);
+            // Future: Add filtering logic here
+          }}
         />
 
         {(report || showHistory) && !generating && (
@@ -306,7 +312,7 @@ export default function Dashboard() {
 
         {!generating && activeTab === "dashboard" && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-4 xl:col-span-3">
+            <div className="lg:col-span-5 xl:col-span-4">
               {isLoading ? (
                 <div className="panel p-4">
                   <div className="animate-pulse space-y-3">
@@ -331,7 +337,40 @@ export default function Dashboard() {
               )}
             </div>
 
-            <div className="space-y-4 lg:col-span-5 xl:col-span-6">
+            <div className="space-y-4 lg:col-span-7 xl:col-span-8">
+              {/* Recent Commits Feed */}
+              {allCommits.length > 0 && (
+                <div className="panel max-h-[280px] overflow-hidden">
+                  <div className="border-b border-white/10 px-4 py-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-zinc-100">Recent Commits</p>
+                      <span className="text-xs text-zinc-500">{allCommits.length} total</span>
+                    </div>
+                  </div>
+                  <div className="overflow-y-auto" style={{ maxHeight: '220px' }}>
+                    {allCommits.slice(0, 8).map((commit) => (
+                      <a
+                        key={commit.sha}
+                        href={commit.htmlUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-start gap-3 border-b border-white/5 px-4 py-3 transition-colors hover:bg-white/[0.02]"
+                      >
+                        <GitCommit className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400/60" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-zinc-200">{commit.message.split('\n')[0]}</p>
+                          <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+                            <span className="truncate">{commit.repoName}</span>
+                            <span>·</span>
+                            <span>{formatDistanceToNow(new Date(commit.date), { addSuffix: true })}</span>
+                          </div>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
               {visualizedActivity && visualizedRepoName ? (
                 <div className="animate-fade-in">
                   <ActivityVisualization
