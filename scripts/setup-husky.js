@@ -39,90 +39,102 @@ function error(msg) {
   log(RED, `  ✗ ${msg}`);
 }
 
-log(BLUE, '\n🔧 Husky Setup Guide\n');
+log(BLUE, '\n🔧 Git Hooks Setup & Verification\n');
 
-// Check if Husky is installed
-step(1, 'Checking Husky installation');
-const huskyPath = path.join(process.cwd(), 'node_modules', '.bin', 'husky');
-if (fs.existsSync(huskyPath)) {
-  check('Husky is installed');
-} else {
-  warn('Husky not found. Install with: npm install husky --save-dev');
-  process.exit(1);
+const repoRoot = process.cwd();
+const huskyDir = path.join(repoRoot, '.husky');
+const hooks = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'pre-push'];
+let problems = 0;
+
+// 1. Node.js runtime — every hook runs via `#!/usr/bin/env node`
+step(1, 'Checking Node.js runtime');
+try {
+  const nodeVersion = execSync('node --version', { encoding: 'utf-8' }).trim();
+  check(`Node.js available (${nodeVersion})`);
+} catch (e) {
+  error('Node.js not found on PATH — hooks cannot run');
+  problems++;
 }
 
-// Check if .husky directory exists
+// 2. .husky directory
 step(2, 'Checking .husky directory');
-const huskyDir = path.join(process.cwd(), '.husky');
 if (fs.existsSync(huskyDir)) {
   check('.husky directory exists');
 } else {
-  error('.husky directory not found');
-  warn('Run: npx husky install');
-  process.exit(1);
+  error('.husky directory not found — hooks are missing from this checkout');
+  problems++;
 }
 
-// Check for hooks
-step(3, 'Checking Git hooks');
-const hooks = ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'pre-push'];
+// 3. Hook scripts present
+step(3, 'Checking Git hook scripts');
 const missingHooks = [];
-
 for (const hook of hooks) {
   const hookPath = path.join(huskyDir, hook);
   if (fs.existsSync(hookPath)) {
-    check(`${hook} hook found`);
+    check(`${hook} present`);
   } else {
-    error(`${hook} hook not found`);
+    error(`${hook} missing`);
     missingHooks.push(hook);
+    problems++;
   }
 }
 
-if (missingHooks.length > 0) {
-  warn(`Missing hooks: ${missingHooks.join(', ')}`);
-  warn('Run: npx husky install');
-}
-
-// Check if hooks are executable
+// 4. Executable bits — repair automatically when possible
 step(4, 'Checking hook permissions');
 for (const hook of hooks) {
   const hookPath = path.join(huskyDir, hook);
-  if (fs.existsSync(hookPath)) {
-    const stats = fs.statSync(hookPath);
-    const isExecutable = (stats.mode & 0o111) !== 0;
-    if (isExecutable) {
-      check(`${hook} is executable`);
-    } else {
-      error(`${hook} is NOT executable`);
-      warn(`Run: chmod +x ${hookPath}`);
+  if (!fs.existsSync(hookPath)) continue;
+  const isExecutable = (fs.statSync(hookPath).mode & 0o111) !== 0;
+  if (isExecutable) {
+    check(`${hook} is executable`);
+  } else {
+    warn(`${hook} not executable — fixing with chmod +x`);
+    try {
+      fs.chmodSync(hookPath, 0o755);
+      check(`${hook} is now executable`);
+    } catch (e) {
+      error(`Could not chmod ${hook}: ${e.message}`);
+      problems++;
     }
   }
 }
 
-// Check if .git/hooks are symlinked
-step(5, 'Checking Git hook integration');
+// 5. Activation via core.hooksPath — set it if missing (self-healing).
+//    This repo activates hooks without an npm husky dependency, which works
+//    even though the npm project lives in app/ with no root package.json.
+//    core.hooksPath is a local Git setting, so a fresh clone must re-run this.
+step(5, 'Checking Git hook activation (core.hooksPath)');
+let hooksPath = '';
 try {
-  execSync('git hooks list > /dev/null 2>&1', { stdio: 'pipe' });
-  check('Git hooks are configured');
+  hooksPath = execSync('git config core.hooksPath', { encoding: 'utf-8', stdio: 'pipe' }).trim();
 } catch (e) {
-  warn('Git hooks may not be active');
-  warn('Run: npx husky install');
+  hooksPath = '';
+}
+if (hooksPath === '.husky') {
+  check('core.hooksPath is set to .husky — hooks are active');
+} else {
+  warn(`core.hooksPath is "${hooksPath || '(unset)'}" — activating now`);
+  try {
+    execSync('git config core.hooksPath .husky', { stdio: 'pipe' });
+    check('core.hooksPath set to .husky — hooks are now active');
+  } catch (e) {
+    error(`Could not set core.hooksPath: ${e.message}`);
+    problems++;
+  }
 }
 
 // Final status
 log(BLUE, '\n📋 Setup Status');
-log(RESET, `  Husky: ${huskyPath ? GREEN + '✓' + RESET : RED + '✗' + RESET}`);
-log(RESET, `  .husky dir: ${fs.existsSync(huskyDir) ? GREEN + '✓' + RESET : RED + '✗' + RESET}`);
-log(RESET, `  Hooks: ${missingHooks.length === 0 ? GREEN + '✓' + RESET : RED + '✗' + RESET}`);
-
-if (missingHooks.length > 0 || !fs.existsSync(huskyDir)) {
-  log(RED, '\n❌ Husky is not properly configured');
-  log(RESET, '\nTo fix, run:\n');
-  console.log('  npm install husky --save-dev');
-  console.log('  npx husky install');
-  console.log('');
-  process.exit(1);
+if (problems === 0) {
+  log(GREEN, '\n✅ Git hooks are properly configured and active.');
+  log(RESET, 'Every commit is now checked automatically.\n');
+  process.exit(0);
 }
 
-log(GREEN, '\n✅ Husky is properly configured!');
-log(RESET, '\nYour commits will now be checked automatically.\n');
-process.exit(0);
+log(RED, `\n❌ ${problems} problem(s) found.`);
+log(RESET, '\nThese hooks activate without installing any npm package.');
+log(RESET, 'From the repository root, run:\n');
+console.log('  git config core.hooksPath .husky');
+console.log('  chmod +x .husky/*');
+console.log('');
+process.exit(1);
