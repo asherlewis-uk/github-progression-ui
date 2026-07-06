@@ -32,7 +32,7 @@ export const contextRouter = createRouter({
         content: input.content,
         tags: input.tags,
       });
-      return { id: Number((result as any).insertId) || 0 };
+      return { id: Number((result as unknown as { insertId?: number }).insertId) || 0 };
     }),
 
   delete: publicQuery

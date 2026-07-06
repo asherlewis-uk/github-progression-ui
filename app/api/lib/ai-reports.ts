@@ -125,7 +125,7 @@ export async function generateReport(
     });
 
     return response.choices[0]?.message?.content || "Unable to generate report.";
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("AI report generation failed:", error);
 
     return generateFallbackReport(type, data);
