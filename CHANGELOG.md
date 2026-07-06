@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Git guardrails: Husky hooks (pre-commit, commit-msg, prepare-commit-msg,
+  pre-push) enforcing Conventional Commits, blocking forbidden files and
+  secrets, and preventing direct pushes to `main`
+- commitlint rules, `.editorconfig`, a PR template, and a self-healing
+  `scripts/setup-husky.js` verification script
+- Guardrails documentation suite: `GUARDRAILS*.md`, `AI_AGENT_GUIDE.md`,
+  `BRANCH_PROTECTION.md`, `QUICKSTART.md`, and this changelog
 - Initial commit with complete application structure
 - GitHub activity tracking dashboard
 - AI-powered progress report generation (Moonshot API integration)
@@ -25,6 +32,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest test framework setup
 - Docker support (.dockerignore)
 - Comprehensive README with setup instructions
+
+### Changed
+
+- Activated Git hooks via `core.hooksPath=.husky` (no npm husky dependency,
+  which suits the app living in `app/` with no root `package.json`)
+
+### Removed
+
+- Old shadcn/ui reference project `ui-shadcn-4.7.0/` (~89 MB of unused
+  reference material bundled in the initial commit)
+- Tracked `.DS_Store` OS metadata files (now gitignored)
+
+### Fixed
+
+- Pre-commit hook no longer blocks commits that remove a forbidden file
+  (staged deletions are excluded from the forbidden-file check)
+- Secret scanner is now file-aware: real code is blocked, while documentation
+  anti-pattern examples only warn
+- Setup verifier checks and self-heals `core.hooksPath` instead of assuming
+  an npm husky install
 
 ### Security
 

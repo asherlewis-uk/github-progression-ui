@@ -91,17 +91,13 @@ This document tracks which guardrails are implemented and which require addition
 ### Phase 1: Local (Immediate)
 
 ```bash
-# 1. Install Husky
-npm install husky --save-dev
+# 1. Activate Git hooks (no npm package needed)
+git config core.hooksPath .husky
 
-# 2. Initialize Husky
-npx husky install
-
-# 3. Verify setup
+# 2. Verify setup (also self-heals activation)
 node scripts/setup-husky.js
 
-# 4. Test a commit
-npm run verify
+# 3. Test a commit (the hooks run automatically)
 git add .
 git commit -m "chore: test guardrails"
 ```
@@ -265,7 +261,7 @@ If guardrails fail:
 
 1. Check documentation
 2. Verify setup: `node scripts/setup-husky.js`
-3. Reinstall if needed: `npx husky install`
+3. Re-activate if needed: `git config core.hooksPath .husky`
 4. Contact maintainer if persistent
 
 ---

@@ -47,19 +47,18 @@ This repository enforces automated guardrails to maintain code quality and Git b
 #### 1. Install Dependencies
 
 ```bash
-npm install
+# The app and its package.json live in app/
+cd app && npm install && cd ..
 ```
 
 #### 2. Set Up Husky (Git Hooks)
 
 ```bash
-# Install Husky
-npm install husky --save-dev
+# Activate Git hooks — no npm package required.
+# The hooks in .husky/ are wired via Git's core.hooksPath.
+git config core.hooksPath .husky
 
-# Initialize Husky
-npx husky install
-
-# Verify setup
+# Verify setup (also self-heals activation and permissions)
 node scripts/setup-husky.js
 ```
 
@@ -211,12 +210,11 @@ git commit -m "fix: resolve issues"
 ### "Husky hooks not running"
 
 ```bash
-# Reinstall Husky
-npm install husky --save-dev
-npx husky install
-
-# Verify setup
+# Verify and auto-repair setup
 node scripts/setup-husky.js
+
+# Or re-activate manually
+git config core.hooksPath .husky
 
 # Check hook permissions
 ls -l .husky/

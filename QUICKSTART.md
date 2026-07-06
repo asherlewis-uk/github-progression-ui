@@ -7,13 +7,13 @@
 ## ⚡ 5-Minute Setup
 
 ```bash
-# 1. Install dependencies
-npm install
+# 1. Install app dependencies (the app lives in app/)
+cd app && npm install && cd ..
 
-# 2. Set up Husky (Git hooks)
-npx husky install
+# 2. Activate Git hooks (no npm package needed)
+git config core.hooksPath .husky
 
-# 3. Verify setup
+# 3. Verify setup (also self-heals activation)
 node scripts/setup-husky.js
 ```
 
@@ -150,12 +150,12 @@ git commit -m "feat(scope): description"
 ### Husky not working
 
 ```bash
-# Verify setup
+# Verify and auto-repair setup
 node scripts/setup-husky.js
 
-# Reinstall if needed
-npm install husky --save-dev
-npx husky install
+# Or activate manually
+git config core.hooksPath .husky
+chmod +x .husky/*
 ```
 
 ### Want to bypass (emergency only)
