@@ -23,7 +23,10 @@ export interface ReportData {
   timeframe: string;
 }
 
-function formatReportPrompt(type: "progress" | "whats_next" | "whats_done" | "full_overview", data: ReportData | ReportData[]): string {
+function formatReportPrompt(
+  type: "progress" | "whats_next" | "whats_done" | "full_overview",
+  data: ReportData | ReportData[]
+): string {
   const isArray = Array.isArray(data);
   const projects = isArray ? data : [data];
 
@@ -113,7 +116,8 @@ export async function generateReport(
       messages: [
         {
           role: "system",
-          content: "You are a concise, insightful technical project analyst. You write clear, actionable reports for a solo developer. You explain technical concepts in accessible language. You are encouraging but honest about priorities.",
+          content:
+            "You are a concise, insightful technical project analyst. You write clear, actionable reports for a solo developer. You explain technical concepts in accessible language. You are encouraging but honest about priorities.",
         },
         {
           role: "user",
@@ -124,7 +128,9 @@ export async function generateReport(
       max_tokens: 4000,
     });
 
-    return response.choices[0]?.message?.content || "Unable to generate report.";
+    return (
+      response.choices[0]?.message?.content || "Unable to generate report."
+    );
   } catch (error: unknown) {
     console.error("AI report generation failed:", error);
 
@@ -138,20 +144,25 @@ function generateFallbackReport(
 ): string {
   const projects = Array.isArray(data) ? data : [data];
 
-  const allCommits = projects.flatMap((p) => p.commits);
-  const allIssues = projects.flatMap((p) => p.issues);
-  const openIssues = allIssues.filter((i) => i.state === "open");
-  const closedIssues = allIssues.filter((i) => i.state === "closed");
+  const allCommits = projects.flatMap(p => p.commits);
+  const allIssues = projects.flatMap(p => p.issues);
+  const openIssues = allIssues.filter(i => i.state === "open");
+  const closedIssues = allIssues.filter(i => i.state === "closed");
 
   const sections: string[] = [];
 
   if (type === "progress" || type === "full_overview") {
     sections.push(`## Progress Report\n\n`);
-    sections.push(`Across ${projects.length} active project(s), there have been **${allCommits.length} commits** and **${allIssues.length} issues** tracked.\n\n`);
+    sections.push(
+      `Across ${projects.length} active project(s), there have been **${allCommits.length} commits** and **${allIssues.length} issues** tracked.\n\n`
+    );
     for (const p of projects) {
       if (p.commits.length > 0) {
         sections.push(`**${p.projectName}**: ${p.commits.length} commits`);
-        const highlights = p.commits.slice(0, 5).map((c) => `- ${c.message.split("\n")[0]}`).join("\n");
+        const highlights = p.commits
+          .slice(0, 5)
+          .map(c => `- ${c.message.split("\n")[0]}`)
+          .join("\n");
         sections.push(highlights + "\n");
       }
     }
@@ -166,7 +177,9 @@ function generateFallbackReport(
       }
       sections.push("");
     } else {
-      sections.push("No open issues. Consider: documentation, testing, or planning next features.\n");
+      sections.push(
+        "No open issues. Consider: documentation, testing, or planning next features.\n"
+      );
     }
   }
 
@@ -176,11 +189,15 @@ function generateFallbackReport(
     if (closedIssues.length > 0) {
       sections.push(`**Issues resolved**: ${closedIssues.length}\n`);
     }
-    sections.push(`\nRecent work spans: ${projects.map((p) => p.projectName).join(", ")}\n`);
+    sections.push(
+      `\nRecent work spans: ${projects.map(p => p.projectName).join(", ")}\n`
+    );
   }
 
   if (type === "full_overview") {
-    sections.push(`\n---\n*Report generated from source-accurate GitHub data*\n`);
+    sections.push(
+      `\n---\n*Report generated from source-accurate GitHub data*\n`
+    );
   }
 
   return sections.join("\n");

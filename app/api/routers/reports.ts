@@ -7,14 +7,17 @@ import { desc } from "drizzle-orm";
 
 export const reportsRouter = createRouter({
   generate: publicQuery
-    .input(z.object({
-      type: z.enum(["progress", "whats_next", "whats_done", "full_overview"]),
-      owner: z.string().default("asherlewis-uk"),
-      daysBack: z.number().default(30),
-      repos: z.array(z.string()).optional(),
-    }))
+    .input(
+      z.object({
+        type: z.enum(["progress", "whats_next", "whats_done", "full_overview"]),
+        owner: z.string().default("asherlewis-uk"),
+        daysBack: z.number().default(30),
+        repos: z.array(z.string()).optional(),
+      })
+    )
     .mutation(async ({ input }) => {
-      const { listRepos, getCommits, getIssues } = await import("../lib/github");
+      const { listRepos, getCommits, getIssues } =
+        await import("../lib/github");
 
       const since = new Date();
       since.setDate(since.getDate() - input.daysBack);
@@ -22,11 +25,11 @@ export const reportsRouter = createRouter({
 
       const allRepos = await listRepos(input.owner);
       const targetRepos = input.repos
-        ? allRepos.filter((r) => input.repos!.includes(r.name))
+        ? allRepos.filter(r => input.repos!.includes(r.name))
         : allRepos.slice(0, 8);
 
       const projectData = await Promise.all(
-        targetRepos.map(async (repo) => {
+        targetRepos.map(async repo => {
           try {
             const [commits, issues] = await Promise.all([
               getCommits(input.owner, repo.name, sinceIso, 50),
@@ -36,15 +39,15 @@ export const reportsRouter = createRouter({
             return {
               projectName: repo.name,
               timeframe: `Last ${input.daysBack} days`,
-              commits: commits.map((c) => ({
+              commits: commits.map(c => ({
                 message: c.commit.message,
                 date: c.commit.author.date,
                 author: c.author?.login || c.commit.author.name,
               })),
-              issues: issues.map((i) => ({
+              issues: issues.map(i => ({
                 title: i.title,
                 state: i.state,
-                labels: i.labels.map((l) => l.name),
+                labels: i.labels.map(l => l.name),
               })),
             };
           } catch {
@@ -58,7 +61,9 @@ export const reportsRouter = createRouter({
         })
       );
 
-      const filteredData = projectData.filter((p) => p.commits.length > 0 || p.issues.length > 0);
+      const filteredData = projectData.filter(
+        p => p.commits.length > 0 || p.issues.length > 0
+      );
 
       if (filteredData.length === 0) {
         return {
@@ -82,11 +87,13 @@ export const reportsRouter = createRouter({
         type: input.type,
         title: titleMap[input.type],
         content: reportContent,
-        dataSnapshot: JSON.stringify(filteredData.map((p) => ({
-          name: p.projectName,
-          commits: p.commits.length,
-          issues: p.issues.length,
-        }))),
+        dataSnapshot: JSON.stringify(
+          filteredData.map(p => ({
+            name: p.projectName,
+            commits: p.commits.length,
+            issues: p.issues.length,
+          }))
+        ),
       });
 
       return {
@@ -97,11 +104,19 @@ export const reportsRouter = createRouter({
     }),
 
   list: publicQuery
-    .input(z.object({
-      limit: z.number().default(20),
-    }).optional())
+    .input(
+      z
+        .object({
+          limit: z.number().default(20),
+        })
+        .optional()
+    )
     .query(async ({ input }) => {
       const db = getDb();
-      return db.select().from(reports).orderBy(desc(reports.createdAt)).limit(input?.limit || 20);
+      return db
+        .select()
+        .from(reports)
+        .orderBy(desc(reports.createdAt))
+        .limit(input?.limit || 20);
     }),
 });

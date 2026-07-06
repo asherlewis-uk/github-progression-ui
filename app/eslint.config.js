@@ -1,14 +1,14 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from "@eslint/js";
+import globals from "globals";
+import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
+import tseslint from "typescript-eslint";
+import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(["dist"]),
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ["**/*.{ts,tsx}"],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
@@ -23,8 +23,8 @@ export default defineConfig([
       // Fast Refresh is a dev-experience concern, not correctness. shadcn/ui
       // files and the tRPC provider legitimately co-export variants/clients
       // alongside components, so surface this as a warning, not a hard error.
-      'react-refresh/only-export-components': [
-        'warn',
+      "react-refresh/only-export-components": [
+        "warn",
         { allowConstantExport: true },
       ],
     },
@@ -33,10 +33,10 @@ export default defineConfig([
     // shadcn/ui is vendored, generated code maintained upstream. Its idiomatic
     // patterns (external-store sync in carousel, one-time skeleton width in
     // sidebar) trip React advisory rules we keep strict for our own code.
-    files: ['src/components/ui/**/*.{ts,tsx}'],
+    files: ["src/components/ui/**/*.{ts,tsx}"],
     rules: {
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/purity': 'off',
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/purity": "off",
     },
   },
-])
+]);
