@@ -30,13 +30,13 @@ npm run check                 # Any TypeScript errors?
 npm run lint                  # Any lint issues?
 ```
 
-### 3. Set Up Your Branch
+### 3. Start From a Clean main
 
 ```bash
 git checkout main
-git pull origin main          # Always start fresh
-git checkout -b feat/your-feature-name
-# Never work on main directly
+git pull origin main          # Always start fresh on main
+# You work on main. No feature branches — the local PR plus the human's
+# push are the review gate (see the workflow below).
 ```
 
 ---
@@ -85,24 +85,26 @@ git commit -m "type(scope): description"  # Use Conventional Commits
 
 **Husky pre-commit hook will run automatically.** If it fails, fix the errors and try again.
 
-### Step 6: Push & Request Review
+### Step 6: Run the Local PR
 
 ```bash
-git push origin feat/your-feature-name
-# Create PR on GitHub with template
+node scripts/local-pr.js
 ```
 
-### Step 7: Address Feedback
+This reviews every commit ahead of `origin/main` and runs typecheck + lint +
+tests + build. It prints **CLEAN** or **NOT CLEAN**. Do not hand off until CLEAN.
 
-- Read human comments carefully
-- Make changes on your branch
-- **Don't** force-push unless asked
-- Commit again with `git commit --amend` or new commit
-- Push again: `git push origin feat/your-feature-name`
+### Step 7: Hand Off to the Human
 
-### Step 8: Merge
+- When the local PR is CLEAN, summarize what changed and why.
+- The **human** performs the push: `git push origin main`.
+- **You never push.** The human's push is the last-resort safeguard.
 
-Once approved, maintainer merges. Never merge your own PR.
+### Step 8: Address Any Issues
+
+- If the local PR (or the human) surfaces a problem, fix it on `main`.
+- Commit the fix (`git commit`, or `git commit --amend` if not yet pushed).
+- Re-run `node scripts/local-pr.js` until CLEAN, then hand off again.
 
 ---
 
@@ -451,10 +453,10 @@ find app -name "*.test.ts" | grep myFeature
 
 1. ✅ Read `GUARDRAILS.md` entirely
 2. ✅ Run `npm run verify` — ensure baseline works
-3. ✅ Create your branch: `git checkout -b feat/your-feature`
+3. ✅ Start on `main`: `git checkout main && git pull origin main`
 4. ✅ Code with confidence, commit with discipline
-5. ✅ Push and request human review
-6. ✅ Address feedback thoughtfully
+5. ✅ Run the local PR: `node scripts/local-pr.js`
+6. ✅ Hand off to the human to push when CLEAN
 
 **You've got this. Follow the rules, and success will follow.**
 

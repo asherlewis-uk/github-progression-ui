@@ -37,48 +37,43 @@ If the verification passes, you're done! Your commits will now be automatically 
 
 ## 🔄 Development Workflow
 
-### Start a feature
+Everything stays on `main`. The AI agent does the work and reviews it locally;
+the human does the actual push. **No feature branches, no GitHub PRs.**
+
+### 1. Agent codes & verifies (in app/)
 
 ```bash
-git checkout -b feat/your-feature-name
-npm run verify  # Verify baseline
-```
-
-### Code normally
-
-```bash
-# Edit files, write tests
+cd app
 npm run check    # TypeScript
 npm run lint     # ESLint
 npm test         # Tests
 npm run build    # Build
+cd ..
 ```
 
-### Commit
+### 2. Agent commits locally
 
 ```bash
 git add .
 git commit -m "feat(scope): description"
-# Pre-commit hook runs automatically
-# If it fails, fix and retry
+# Pre-commit + commit-msg hooks run automatically
 ```
 
-### Push
+### 3. Agent runs the local PR
 
 ```bash
-git push origin feat/your-feature-name
-# Pre-push hook runs automatically
-# If it fails, fix and retry
+node scripts/local-pr.js
+# Reviews every commit ahead of origin/main and runs
+# typecheck + lint + tests + build. Reports CLEAN or NOT CLEAN.
 ```
 
-### Create PR
+### 4. Human pushes — only if CLEAN
 
-1. Go to GitHub
-2. Open PR from your feature branch
-3. Fill out the template
-4. CI checks run automatically
-5. Wait for approval
-6. Merge when approved
+```bash
+# The human reviews the local-PR verdict, then pushes to main:
+git push origin main
+# Pre-push hook re-verifies cleanliness and blocks if anything fails.
+```
 
 ---
 
@@ -122,8 +117,8 @@ it.only('test', () => {});
 # ❌ Committing secrets
 git add .env
 
-# ❌ Pushing to main
-git push origin main
+# ❌ Pushing code that fails verify (typecheck / lint / build)
+git push origin main   # pre-push hook blocks it if not CLEAN
 ```
 
 ---
@@ -179,9 +174,10 @@ git push --no-verify    # Skips pre-push
 
 ---
 
-**Ready?** Create a feature branch and start coding!
+**Ready?** Start coding on `main` — commit, review, hand off.
 
 ```bash
-git checkout -b feat/my-feature
+# after committing your work:
+node scripts/local-pr.js   # then the human pushes if CLEAN
 # 🎯 Go build something awesome
 ```

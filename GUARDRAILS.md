@@ -87,25 +87,23 @@ URGENT: fix this bug
 
 ## 2. Branching Strategy
 
+This repository is **trunk-based**: all work happens on `main`. There are no
+feature branches and no GitHub pull requests.
+
 ### Main Branch (`main`)
 
 - **Always deployable**
-- Protected: requires PR review
-- No direct commits
-- Every merge triggers full test suite
+- The AI agent commits to `main` locally
+- Before anything is pushed, the agent runs the **local PR**
+  (`node scripts/local-pr.js`): typecheck + lint + tests + build
+- Only when the local PR is **CLEAN** does the **human push** to `main`
+- The pre-push hook re-verifies cleanliness and blocks a failing push
 
-### Feature Branches
+### Why no feature branches / server-side PRs
 
-- Prefix: `feat/`, `fix/`, `refactor/`, `docs/`
-- Pattern: `feat/github-oauth`, `fix/sidebar-state`, not `feature1`, `bugfix2`
-- Delete after merge
-
-### Branch Naming
-
-1. Start with type prefix
-2. Use kebab-case (hyphens)
-3. Reference issue number if applicable: `feat/GH-42-oauth-integration`
-4. Max 50 characters
+- The agent is the primary safeguard; the human's push is the last resort
+- Keeping everything on `main` keeps history linear and the remote simple
+- Quality is enforced locally (hooks + local PR), not by GitHub review
 
 ---
 
